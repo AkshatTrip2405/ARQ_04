@@ -1,0 +1,867 @@
+<!DOCTYPE html>
+<html lang="en" class="h-full bg-slate-100">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Vehicle Service Manager (SQL)</title>
+    <!-- Load Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Load Inter font -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; }
+        .loader {
+            border: 4px solid #f3f3f3; border-top: 4px solid #3b82f6;
+            border-radius: 50%; width: 32px; height: 32px;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+        .tab-content { display: none; }
+        .modal {
+            display: none; position: fixed; z-index: 1000;
+            left: 0; top: 0; width: 100%; height: 100%;
+            overflow: auto; background-color: rgba(0, 0, 0, 0.4);
+        }
+        .modal-content {
+            background-color: #fefefe; margin: 10% auto; padding: 24px;
+            border: 1px solid #888; border-radius: 0.75rem;
+            width: 90%; max-width: 500px;
+        }
+        /* Style for active tab */
+        .tab-btn.active {
+            border-color: #3b82f6; /* blue-500 */
+            color: #3b82f6; /* blue-600 */
+        }
+        .tab-btn {
+            border-color: transparent;
+        }
+    </style>
+</head>
+<body class="h-full p-4 md:p-8">
+
+    <!-- Main Application Container -->
+    <div class="w-full max-w-7xl mx-auto bg-white rounded-xl shadow-2xl overflow-hidden min-h-[85vh]">
+        <!-- Header -->
+        <div class="bg-slate-900 text-white p-5 flex justify-between items-center shadow-md">
+            <div class="flex items-center space-x-3">
+                <!-- Wrench Icon -->
+                <svg xmlns="http://www.w3.org/2000/svg" class="h-8 w-8 text-blue-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                    <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-10V4M6 20v-2m0 2a2 2 0 100-4m0 4a2 2 0 110-4m0 4H4m2 0H2M20 20v-2m0 2a2 2 0 100-4m0 4a2 2 0 110-4m0 4h-2m2 0h2" />
+                </svg>
+                <h1 class="text-2xl font-bold">Vehicle Service Manager</h1>
+            </div>
+            <div id="auth-status" class="text-right">
+                <p class="text-sm text-gray-300">Status: <span id="auth-state" class="font-medium text-green-400">Connected to Local Server</span></p>
+            </div>
+        </div>
+
+        <!-- Tab Navigation -->
+        <div class="border-b border-gray-200 bg-slate-50">
+            <nav class="flex -mb-px px-6" aria-label="Tabs">
+                <button data-tab="service-requests" class="tab-btn active flex items-center justify-center space-x-2 w-1/4 py-4 px-1 text-center border-b-2 font-medium text-sm">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" />
+                    </svg>
+                    <span>Service Requests</span>
+                </button>
+                <button data-tab="customers" class="tab-btn flex items-center justify-center space-x-2 w-1/4 py-4 px-1 text-center border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                    </svg>
+                    <span>Customers</span>
+                </button>
+                <button data-tab="vehicles" class="tab-btn flex items-center justify-center space-x-2 w-1/4 py-4 px-1 text-center border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                    <span>Vehicles</span>
+                </button>
+                <button data-tab="mechanics" class="tab-btn flex items-center justify-center space-x-2 w-1/4 py-4 px-1 text-center border-b-2 font-medium text-sm text-gray-500 hover:text-gray-700 hover:border-gray-300">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                        <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-10V4M6 20v-2m0 2a2 2 0 100-4m0 4a2 2 0 110-4m0 4H4m2 0H2M20 20v-2m0 2a2 2 0 100-4m0 4a2 2 0 110-4m0 4h-2m2 0h2" />
+                    </svg>
+                    <span>Mechanics</span>
+                </button>
+            </nav>
+        </div>
+
+        <!-- Tab Content Area -->
+        <div class="p-6 md:p-8">
+
+            <!-- === SERVICE REQUESTS TAB === -->
+            <div id="tab-service-requests" class="tab-content" style="display: block;">
+                <div class="flex justify-between items-center mb-6">
+                    <h2 class="text-2xl font-semibold text-slate-800">Active Service Requests</h2>
+                    <button id="show-add-request-modal-btn" class="bg-blue-600 hover:bg-blue-700 text-white font-bold py-2 px-4 rounded-lg flex items-center space-x-2 shadow-lg hover:shadow-xl transition duration-200">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" viewBox="0 0 20 20" fill="currentColor">
+                            <path fill-rule="evenodd" d="M10 3a1 1 0 011 1v5h5a1 1 0 110 2h-5v5a1 1 0 11-2 0v-5H4a1 1 0 110-2h5V4a1 1 0 011-1z" clip-rule="evenodd" />
+                        </svg>
+                        <span>New Service Request</span>
+                    </button>
+                </div>
+                <div id="service-requests-loader" class="flex justify-center p-4"><div class="loader"></div></div>
+                <p id="no-service-requests" class="text-gray-500 hidden">No active service requests.</p>
+                <!-- Service Requests List -->
+                <div id="service-requests-list" class="space-y-4">
+                    <!-- Service request cards will be injected here -->
+                </div>
+            </div>
+
+            <!-- === CUSTOMERS TAB === -->
+            <div id="tab-customers" class="tab-content">
+                <h2 class="text-2xl font-semibold text-slate-800 mb-6">Manage Customers</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Add Customer Form -->
+                    <div class="md:col-span-1 bg-slate-50 p-5 rounded-lg border shadow-sm">
+                        <h3 class="font-semibold text-lg mb-4 text-slate-700">Add New Customer</h3>
+                        <form id="add-customer-form" class="space-y-4">
+                            <div>
+                                <label for="customer-name" class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                                <input type="text" id="customer-name" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label for="customer-phone" class="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+                                <input type="tel" id="customer-phone" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg shadow hover:shadow-md transition duration-200">Save Customer</button>
+                            <p id="customer-form-message" class="text-sm"></p>
+                        </form>
+                    </div>
+                    <!-- Customers List -->
+                    <div class="md:col-span-2">
+                        <h3 class="font-semibold text-lg mb-4 text-slate-700">All Customers</h3>
+                        <!-- NEW: Search Bar -->
+                        <div class="relative mb-4">
+                            <input type="text" id="customer-search-input" placeholder="Search by name..." class="w-full px-4 py-2 pl-10 border border-gray-300 rounded-md shadow-sm sm:text-sm focus:ring-blue-500 focus:border-blue-500">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <svg class="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                                    <path fill-rule="evenodd" d="M8 4a4 4 0 100 8 4 4 0 000-8zM2 8a6 6 0 1110.89 3.476l4.817 4.817a1 1 0 01-1.414 1.414l-4.816-4.816A6 6 0 012 8z" clip-rule="evenodd" />
+                                </svg>
+                            </div>
+                        </div>
+                        <div id="customers-loader" class="flex justify-center p-4"><div class="loader"></div></div>
+                        <p id="no-customers" class="text-gray-500 hidden">No customers added yet.</p>
+                        <div id="customers-list" class="space-y-3 max-h-96 overflow-y-auto pr-2">
+                            <!-- Customer items will be injected here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === VEHICLES TAB === -->
+            <div id="tab-vehicles" class="tab-content">
+                <h2 class="text-2xl font-semibold text-slate-800 mb-6">Manage Vehicles</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Add Vehicle Form -->
+                    <div class="md:col-span-1 bg-slate-50 p-5 rounded-lg border shadow-sm">
+                        <h3 class="font-semibold text-lg mb-4 text-slate-700">Add New Vehicle</h3>
+                        <form id="add-vehicle-form" class="space-y-4">
+                            <div>
+                                <label for="vehicle-customer" class="block text-sm font-medium text-gray-700 mb-1">Customer</label>
+                                <select id="vehicle-customer" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm bg-white focus:ring-blue-500 focus:border-blue-500">
+                                    <option value="">-- Select Customer --</option>
+                                    <!-- Options populated by JS -->
+                                </select>
+                            </div>
+                            <div>
+                                <label for="vehicle-make" class="block text-sm font-medium text-gray-700 mb-1">Make</label>
+                                <input type="text" id="vehicle-make" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., Toyota">
+                            </div>
+                            <div>
+                                <label for="vehicle-model" class="block text-sm font-medium text-gray-700 mb-1">Model</label>
+                                <input type="text" id="vehicle-model" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., Camry">
+                            </div>
+                            <div>
+                                <label for="vehicle-year" class="block text-sm font-medium text-gray-700 mb-1">Year</label>
+                                <input type="number" id="vehicle-year" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., 2020">
+                            </div>
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg shadow hover:shadow-md transition duration-200">Save Vehicle</button>
+                            <p id="vehicle-form-message" class="text-sm"></p>
+                        </form>
+                    </div>
+                    <!-- Vehicles List -->
+                    <div class="md:col-span-2">
+                        <h3 class="font-semibold text-lg mb-4 text-slate-700">All Vehicles</h3>
+                        <div id="vehicles-loader" class="flex justify-center p-4"><div class="loader"></div></div>
+                        <p id="no-vehicles" class="text-gray-500 hidden">No vehicles added yet.</p>
+                        <div id="vehicles-list" class="space-y-3 max-h-96 overflow-y-auto pr-2">
+                            <!-- Vehicle items will be injected here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- === MECHANICS TAB === -->
+            <div id="tab-mechanics" class="tab-content">
+                <h2 class="text-2xl font-semibold text-slate-800 mb-6">Manage Mechanics</h2>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <!-- Add Mechanic Form -->
+                    <div class="md:col-span-1 bg-slate-50 p-5 rounded-lg border shadow-sm">
+                        <h3 class="font-semibold text-lg mb-4 text-slate-700">Add New Mechanic</h3>
+                        <form id="add-mechanic-form" class="space-y-4">
+                            <div>
+                                <label for="mechanic-name" class="block text-sm font-medium text-gray-700 mb-1">Name</label>
+                                <input type="text" id="mechanic-name" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm focus:ring-blue-500 focus:border-blue-500">
+                            </div>
+                            <div>
+                                <label for="mechanic-specialization" class="block text-sm font-medium text-gray-700 mb-1">Specialization</label>
+                                <input type="text" id="mechanic-specialization" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., Brakes, Engine">
+                            </div>
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg shadow hover:shadow-md transition duration-200">Save Mechanic</button>
+                            <p id="mechanic-form-message" class="text-sm"></p>
+                        </form>
+                    </div>
+                    <!-- Mechanics List -->
+                    <div class="md:col-span-2">
+                        <h3 class="font-semibold text-lg mb-4 text-slate-700">All Mechanics</h3>
+                        <div id="mechanics-loader" class="flex justify-center p-4"><div class="loader"></div></div>
+                        <p id="no-mechanics" class="text-gray-500 hidden">No mechanics added yet.</p>
+                        <div id="mechanics-list" class="space-y-3 max-h-96 overflow-y-auto pr-2">
+                            <!-- Mechanic items will be injected here -->
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+        </div>
+    </div>
+
+    <!-- === ADD/EDIT SERVICE REQUEST MODAL === -->
+    <div id="service-request-modal" class="modal">
+        <div class="modal-content">
+            <div class="flex justify-between items-center mb-4">
+                <h2 id="modal-title" class="text-xl font-semibold text-slate-800">New Service Request</h2>
+                <button id="close-modal-btn" class="text-gray-400 hover:text-gray-600 text-3xl font-bold">&times;</button>
+            </div>
+            <form id="service-request-form" class="space-y-4">
+                <input type="hidden" id="modal-request-id">
+                <div>
+                    <label for="modal-customer" class="block text-sm font-medium text-gray-700">Customer</label>
+                    <select id="modal-customer" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm bg-white focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">-- Select Customer --</option>
+                        <!-- Options populated by JS -->
+                    </select>
+                </div>
+                <div>
+                    <label for="modal-vehicle" class="block text-sm font-medium text-gray-700">Vehicle</label>
+                    <select id="modal-vehicle" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm bg-white focus:ring-blue-500 focus:border-blue-500" disabled>
+                        <option value="">-- Select Customer First --</option>
+                        <!-- Options populated by JS -->
+                    </select>
+                </div>
+                <div>
+                    <label for="modal-mechanic" class="block text-sm font-medium text-gray-700">Assign Mechanic</label>
+                    <select id="modal-mechanic" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm bg-white focus:ring-blue-500 focus:border-blue-500">
+                        <option value="">-- Assign Later --</option>
+                        <!-- Options populated by JS -->
+                    </select>
+                </div>
+                <div>
+                    <label for="modal-description" class="block text-sm font-medium text-gray-700">Service Description</label>
+                    <textarea id="modal-description" rows="3" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="e.g., Oil change and tire rotation"></textarea>
+                </div>
+                <div>
+                    <label for="modal-date" class="block text-sm font-medium text-gray-700">Scheduled Date</label>
+                    <input type="date" id="modal-date" required class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm focus:ring-blue-500 focus:border-blue-500">
+                </div>
+                <!-- Fields for updating status and bill (hidden on create) -->
+                <div id="modal-update-fields" class="space-y-4 pt-4 border-t hidden">
+                    <div>
+                        <label for="modal-status" class="block text-sm font-medium text-gray-700">Status</label>
+                        <select id="modal-status" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm bg-white focus:ring-blue-500 focus:border-blue-500">
+                            <option value="Pending">Pending</option>
+                            <option value="In Progress">In Progress</option>
+                            <option value="Completed">Completed</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label for="modal-cost" class="block text-sm font-medium text-gray-700">Total Cost ($)</label>
+                        <input type="number" step="0.01" id="modal-cost" class="mt-1 block w-full px-3 py-2 border border-gray-300 rounded-md shadow-sm sm:text-sm focus:ring-blue-500 focus:border-blue-500" placeholder="0.00">
+                    </div>
+                    <div class="flex items-center">
+                        <input id="modal-paid" type="checkbox" class="h-4 w-4 text-blue-600 border-gray-300 rounded focus:ring-blue-500">
+                        <label for="modal-paid" class="ml-2 block text-sm text-gray-900">Mark as Paid</label>
+                    </div>
+                </div>
+                <button type="submit" id="modal-submit-btn" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-medium py-2.5 px-4 rounded-lg shadow hover:shadow-md transition duration-200">Save Request</button>
+                <p id="modal-form-message" class="text-sm"></p>
+            </form>
+        </div>
+    </div>
+
+
+    <!-- App Logic -->
+    <script>
+        // --- API & DATA ---
+        const API_URL = 'http://127.0.0.1:5000/api'; // URL of your local Python server
+        let localCustomers = [];
+        let localVehicles = [];
+        let localMechanics = [];
+        let localServiceRequests = [];
+
+        // --- TABS & MODAL UI ---
+        const tabs = document.querySelectorAll('.tab-btn');
+        const tabContents = document.querySelectorAll('.tab-content');
+        const modal = document.getElementById('service-request-modal');
+        const showAddRequestModalBtn = document.getElementById('show-add-request-modal-btn');
+        const closeModalBtn = document.getElementById('close-modal-btn');
+
+        // --- CUSTOMER UI ---
+        const addCustomerForm = document.getElementById('add-customer-form');
+        const customerNameInput = document.getElementById('customer-name');
+        const customerPhoneInput = document.getElementById('customer-phone');
+        const customerFormMessage = document.getElementById('customer-form-message');
+        const customersList = document.getElementById('customers-list');
+        const customersLoader = document.getElementById('customers-loader');
+        const noCustomers = document.getElementById('no-customers');
+        const customerSearchInput = document.getElementById('customer-search-input'); // <-- ADDED
+
+        // --- VEHICLE UI ---
+        const addVehicleForm = document.getElementById('add-vehicle-form');
+        const vehicleCustomerSelect = document.getElementById('vehicle-customer');
+        const vehicleMakeInput = document.getElementById('vehicle-make');
+        const vehicleModelInput = document.getElementById('vehicle-model');
+        const vehicleYearInput = document.getElementById('vehicle-year');
+        const vehicleFormMessage = document.getElementById('vehicle-form-message');
+        const vehiclesList = document.getElementById('vehicles-list');
+        const vehiclesLoader = document.getElementById('vehicles-loader');
+        const noVehicles = document.getElementById('no-vehicles');
+
+        // --- MECHANIC UI ---
+        const addMechanicForm = document.getElementById('add-mechanic-form');
+        const mechanicNameInput = document.getElementById('mechanic-name');
+        const mechanicSpecializationInput = document.getElementById('mechanic-specialization');
+        const mechanicFormMessage = document.getElementById('mechanic-form-message');
+        const mechanicsList = document.getElementById('mechanics-list');
+        const mechanicsLoader = document.getElementById('mechanics-loader');
+        const noMechanics = document.getElementById('no-mechanics');
+
+        // --- SERVICE REQUEST UI ---
+        const serviceRequestsList = document.getElementById('service-requests-list');
+        const serviceRequestsLoader = document.getElementById('service-requests-loader');
+        const noServiceRequests = document.getElementById('no-service-requests');
+        
+        // --- SERVICE REQUEST MODAL UI ---
+        const serviceRequestForm = document.getElementById('service-request-form');
+        const modalTitle = document.getElementById('modal-title');
+        const modalRequestId = document.getElementById('modal-request-id');
+        const modalCustomerSelect = document.getElementById('modal-customer');
+        const modalVehicleSelect = document.getElementById('modal-vehicle');
+        const modalMechanicSelect = document.getElementById('modal-mechanic');
+        const modalDescriptionInput = document.getElementById('modal-description');
+        const modalDateInput = document.getElementById('modal-date');
+        const modalUpdateFields = document.getElementById('modal-update-fields');
+        const modalStatusSelect = document.getElementById('modal-status');
+        const modalCostInput = document.getElementById('modal-cost');
+        const modalPaidCheckbox = document.getElementById('modal-paid');
+        const modalSubmitBtn = document.getElementById('modal-submit-btn');
+        const modalFormMessage = document.getElementById('modal-form-message');
+
+        // --- DATA FETCHING ---
+        async function fetchAllData() {
+            try {
+                await Promise.all([
+                    fetchCustomers(), // Fetches and renders customers (now respects search)
+                    fetchCustomerCacheForDropdowns(), // Fetches *all* customers for dropdowns
+                    fetchVehicles(),
+                    fetchMechanics(),
+                    fetchServiceRequests()
+                ]);
+            } catch (error) {
+                console.error("Error fetching data:", error);
+                document.getElementById('auth-state').textContent = "Error: Check server";
+                document.getElementById('auth-state').classList.replace('text-green-400', 'text-red-400');
+            }
+        }
+
+        async function fetchCustomers() {
+            const searchTerm = customerSearchInput ? customerSearchInput.value : '';
+            let url = `${API_URL}/customers`;
+
+            if (searchTerm) {
+                const params = new URLSearchParams();
+                params.append('search', searchTerm);
+                url = `${url}?${params.toString()}`;
+            }
+
+            const response = await fetch(url);
+            const customers = await response.json(); // This is the filtered or full list
+            customersLoader.style.display = 'none';
+            renderCustomers(customers); // Pass the list to be rendered
+            // DO NOT update localCustomers or dropdowns here
+        }
+
+        // NEW function to populate cache for dropdowns
+        async function fetchCustomerCacheForDropdowns() {
+            const response = await fetch(`${API_URL}/customers`); // Always fetches all
+            localCustomers = await response.json();
+            updateCustomerDropdowns();
+        }
+
+        async function fetchVehicles() {
+            const response = await fetch(`${API_URL}/vehicles`);
+            localVehicles = await response.json();
+            vehiclesLoader.style.display = 'none';
+            renderVehicles();
+        }
+
+        async function fetchMechanics() {
+            const response = await fetch(`${API_URL}/mechanics`);
+            localMechanics = await response.json();
+            mechanicsLoader.style.display = 'none';
+            renderMechanics();
+            updateMechanicDropdowns();
+        }
+
+        async function fetchServiceRequests() {
+            const response = await fetch(`${API_URL}/servicerequests`);
+            localServiceRequests = await response.json();
+            serviceRequestsLoader.style.display = 'none';
+            renderServiceRequests();
+        }
+
+        // --- RENDER FUNCTIONS ---
+        
+        function renderCustomers(customers) { // <-- Modified to accept an argument
+            customersList.innerHTML = '';
+            noCustomers.style.display = customers.length === 0 ? 'block' : 'none';
+            customers.forEach(customer => {
+                const el = document.createElement('div');
+                el.className = "p-4 bg-white border rounded-lg flex justify-between items-center shadow-sm";
+                el.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <div class="bg-slate-100 p-2 rounded-full">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="font-medium text-slate-800">${customer.name}</p>
+                            <p class="text-sm text-gray-500">${customer.phone}</p>
+                        </div>
+                    </div>
+                    <button data-id="${customer.customer_id}" class="delete-customer-btn text-gray-400 hover:text-red-500 p-1 rounded-full hover:bg-red-100">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                `;
+                customersList.appendChild(el);
+            });
+        }
+
+        function renderVehicles() {
+            vehiclesList.innerHTML = '';
+            noVehicles.style.display = localVehicles.length === 0 ? 'block' : 'none';
+            localVehicles.forEach(vehicle => {
+                const el = document.createElement('div');
+                el.className = "p-4 bg-white border rounded-lg flex justify-between items-center shadow-sm";
+                el.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <div class="bg-slate-100 p-2 rounded-full">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                 <path stroke-linecap="round" stroke-linejoin="round" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="font-medium text-slate-800">${vehicle.year} ${vehicle.make} ${vehicle.model}</p>
+                            <p class="text-sm text-gray-500">Owner: ${vehicle.customer_name || 'Unknown'}</p>
+                        </div>
+                    </div>
+                    <button data-id="${vehicle.vehicle_id}" class="delete-vehicle-btn text-gray-400 hover:text-red-500 p-1 rounded-full hover:bg-red-100">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                `;
+                vehiclesList.appendChild(el);
+            });
+        }
+
+        function renderMechanics() {
+            mechanicsList.innerHTML = '';
+            noMechanics.style.display = localMechanics.length === 0 ? 'block' : 'none';
+            localMechanics.forEach(mechanic => {
+                const el = document.createElement('div');
+                el.className = "p-4 bg-white border rounded-lg flex justify-between items-center shadow-sm";
+                el.innerHTML = `
+                    <div class="flex items-center space-x-3">
+                        <div class="bg-slate-100 p-2 rounded-full">
+                            <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                <path stroke-linecap="round" stroke-linejoin="round" d="M12 6V4m0 2a2 2 0 100 4m0-4a2 2 0 110 4m-6 8a2 2 0 100-4m0 4a2 2 0 110-4m0 4v2m0-6V4m6 6v10m6-10V4M6 20v-2m0 2a2 2 0 100-4m0 4a2 2 0 110-4m0 4H4m2 0H2M20 20v-2m0 2a2 2 0 100-4m0 4a2 2 0 110-4m0 4h-2m2 0h2" />
+                            </svg>
+                        </div>
+                        <div>
+                            <p class="font-medium text-slate-800">${mechanic.name}</p>
+                            <p class="text-sm text-gray-500">${mechanic.specialization || 'General'}</p>
+                        </div>
+                    </div>
+                    <button data-id="${mechanic.mechanic_id}" class="delete-mechanic-btn text-gray-400 hover:text-red-500 p-1 rounded-full hover:bg-red-100">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                            <path stroke-linecap="round" stroke-linejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                    </button>
+                `;
+                mechanicsList.appendChild(el);
+            });
+        }
+
+        function renderServiceRequests() {
+            serviceRequestsList.innerHTML = '';
+            noServiceRequests.style.display = localServiceRequests.length === 0 ? 'block' : 'none';
+            
+            // Sort by date
+            localServiceRequests.sort((a, b) => new Date(a.scheduled_date) - new Date(b.scheduled_date));
+
+            localServiceRequests.forEach(request => {
+                const statusColor = getStatusColor(request.status);
+                const scheduledDate = new Date(request.scheduled_date).toLocaleDateString('en-US', { timeZone: 'UTC' });
+
+                const el = document.createElement('div');
+                el.className = "p-5 bg-white border border-gray-200 rounded-lg shadow-sm hover:shadow-md transition-shadow";
+                el.innerHTML = `
+                    <div class="flex justify-between items-start">
+                        <div>
+                            <p class="font-semibold text-lg text-slate-800">${request.year} ${request.make} ${request.model}</p>
+                            <p class="text-sm text-gray-600">Customer: <span class="font-medium">${request.customer_name || 'Unknown'}</span></p>
+                            <p class="text-sm text-gray-600">Assigned to: <span class="font-medium">${request.mechanic_name || 'Unassigned'}</span></p>
+                        </div>
+                        <span class="px-3 py-1 text-xs font-medium rounded-full ${statusColor}">${request.status}</span>
+                    </div>
+                    <p class="mt-3 text-gray-700">${request.description}</p>
+                    <div class="mt-4 pt-4 border-t border-gray-100 flex justify-between items-center">
+                        <div class="space-y-1">
+                            <p class="text-sm text-gray-500 flex items-center">
+                                <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4 mr-1.5 text-gray-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+                                    <path stroke-linecap="round" stroke-linejoin="round" d="M8 7V3m8 4V3m-9 8h10M5 21h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v12a2 2 0 002 2z" />
+                                </svg>
+                                Scheduled: ${scheduledDate}
+                            </p>
+                            <p class="text-lg font-semibold text-slate-800">Cost: $${request.cost ? parseFloat(request.cost).toFixed(2) : '0.00'}</p>
+                            <p class="text-sm font-medium ${request.is_paid ? 'text-green-600' : 'text-red-600'}">${request.is_paid ? 'Paid' : 'Not Paid'}</p>
+                        </div>
+                        <button data-id="${request.request_id}" class="edit-request-btn bg-slate-200 hover:bg-slate-300 text-slate-800 font-medium py-2 px-4 rounded-lg transition duration-200">
+                            Update
+                        </button>
+                    </div>
+                `;
+                serviceRequestsList.appendChild(el);
+            });
+        }
+        
+        function getStatusColor(status) {
+            switch (status) {
+                case 'Pending': return 'bg-yellow-100 text-yellow-800 border border-yellow-200';
+                case 'In Progress': return 'bg-blue-100 text-blue-800 border border-blue-200';
+                case 'Completed': return 'bg-green-100 text-green-800 border border-green-200';
+                default: return 'bg-gray-100 text-gray-800 border border-gray-200';
+            }
+        }
+
+        // --- DROPDOWN POPULATION ---
+        
+        function updateCustomerDropdowns() {
+            const selects = [vehicleCustomerSelect, modalCustomerSelect];
+            selects.forEach(select => {
+                const currentValue = select.value;
+                select.innerHTML = `<option value="">-- Select Customer --</option>`;
+                localCustomers.forEach(customer => {
+                    select.innerHTML += `<option value="${customer.customer_id}">${customer.name}</option>`;
+                });
+                select.value = currentValue;
+            });
+        }
+
+        function updateMechanicDropdowns() {
+            const currentValue = modalMechanicSelect.value;
+            modalMechanicSelect.innerHTML = `<option value="">-- Assign Later --</option>`;
+            localMechanics.forEach(mechanic => {
+                modalMechanicSelect.innerHTML += `<option value="${mechanic.mechanic_id}">${mechanic.name}</option>`;
+            });
+            modalMechanicSelect.value = currentValue;
+        }
+
+        function updateVehicleDropdown(customerId) {
+            modalVehicleSelect.innerHTML = '<option value="">-- Select Vehicle --</option>';
+            if (!customerId) {
+                modalVehicleSelect.disabled = true;
+                return;
+            }
+            
+            const customerVehicles = localVehicles.filter(v => v.customer_id == customerId);
+            if(customerVehicles.length === 0) {
+                modalVehicleSelect.innerHTML = '<option value="">-- No vehicles for this customer --</option>';
+                modalVehicleSelect.disabled = true;
+                return;
+            }
+
+            customerVehicles.forEach(vehicle => {
+                modalVehicleSelect.innerHTML += `<option value="${vehicle.vehicle_id}">${vehicle.year} ${vehicle.make} ${vehicle.model}</option>`;
+            });
+            modalVehicleSelect.disabled = false;
+        }
+
+        // --- FORM HANDLERS ---
+        
+        addCustomerForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = { name: customerNameInput.value, phone: customerPhoneInput.value };
+            try {
+                const response = await fetch(`${API_URL}/customers`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (!response.ok) throw new Error('Server responded with an error');
+                addCustomerForm.reset();
+                showFormMessage(customerFormMessage, 'Customer added!', 'green');
+                fetchCustomers(); // Refresh list (respects search)
+                fetchCustomerCacheForDropdowns(); // Refresh dropdowns
+            } catch (error) {
+                console.error("Error adding customer:", error);
+                showFormMessage(customerFormMessage, 'Error adding customer.', 'red');
+            }
+        });
+
+        addVehicleForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                customer_id: vehicleCustomerSelect.value,
+                make: vehicleMakeInput.value,
+                model: vehicleModelInput.value,
+                year: parseInt(vehicleYearInput.value)
+            };
+             if (!data.customer_id) {
+                showFormMessage(vehicleFormMessage, 'Please select a customer.', 'red');
+                return;
+            }
+            try {
+                const response = await fetch(`${API_URL}/vehicles`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (!response.ok) throw new Error('Server responded with an error');
+                addVehicleForm.reset();
+                showFormMessage(vehicleFormMessage, 'Vehicle added!', 'green');
+                fetchVehicles(); // Refresh list
+            } catch (error) {
+                console.error("Error adding vehicle:", error);
+                showFormMessage(vehicleFormMessage, 'Error adding vehicle.', 'red');
+            } 
+        });
+
+        addMechanicForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const data = {
+                name: mechanicNameInput.value,
+                specialization: mechanicSpecializationInput.value
+            };
+            try {
+                const response = await fetch(`${API_URL}/mechanics`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (!response.ok) throw new Error('Server responded with an error');
+                addMechanicForm.reset();
+                showFormMessage(mechanicFormMessage, 'Mechanic added!', 'green');
+                fetchMechanics(); // Refresh list
+            } catch (error) {
+                console.error("Error adding mechanic:", error);
+                showFormMessage(mechanicFormMessage, 'Error adding mechanic.', 'red');
+            }
+        });
+
+        serviceRequestForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const requestId = modalRequestId.value;
+            
+            const data = {
+                customer_id: modalCustomerSelect.value,
+                vehicle_id: modalVehicleSelect.value,
+                mechanic_id: modalMechanicSelect.value,
+                description: modalDescriptionInput.value,
+                scheduled_date: modalDateInput.value,
+                status: modalStatusSelect.value,
+                cost: parseFloat(modalCostInput.value) || 0,
+                is_paid: modalPaidCheckbox.checked
+            };
+
+            if (!data.customer_id || !data.vehicle_id || !data.description || !data.scheduled_date) {
+                 showFormMessage(modalFormMessage, 'Please fill all required fields.', 'red');
+                return;
+            }
+            
+            const url = requestId ? `${API_URL}/servicerequests/${requestId}` : `${API_URL}/servicerequests`;
+            const method = requestId ? 'PUT' : 'POST';
+
+            try {
+                const response = await fetch(url, {
+                    method: method,
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(data)
+                });
+                if (!response.ok) throw new Error('Server responded with an error');
+                
+                showFormMessage(modalFormMessage, `Request ${requestId ? 'updated' : 'added'}!`, 'green');
+                fetchServiceRequests(); // Refresh list
+                
+                setTimeout(() => {
+                    closeModal();
+                }, 1000);
+
+            } catch (error) {
+                console.error("Error saving service request:", error);
+                showFormMessage(modalFormMessage, 'Error saving request.', 'red');
+            }
+        });
+
+
+        // --- DELETE HANDLERS ---
+        
+        async function handleDelete(e, endpoint, className, refreshFunc) {
+            const btn = e.target.closest(className);
+            if (!btn) return;
+            
+            const id = btn.dataset.id;
+            // Use a custom modal for confirmation, not window.confirm
+            if (confirm(`Are you sure you want to delete this? This action cannot be undone.`)) {
+                try {
+                    const response = await fetch(`${API_URL}/${endpoint}/${id}`, { method: 'DELETE' });
+                    if (!response.ok) throw new Error('Server responded with an error');
+                    refreshFunc(); // Refresh the list
+                    if (endpoint === 'customers') {
+                        fetchCustomerCacheForDropdowns(); // <-- Refresh dropdowns if a customer was deleted
+                    }
+                } catch (error) {
+                    console.error(`Error deleting:`, error);
+                    alert(`Could not delete item.`); // Use a modal for this in a real app
+                }
+            }
+        }
+        
+        customersList.addEventListener('click', (e) => handleDelete(e, 'customers', '.delete-customer-btn', fetchCustomers));
+        vehiclesList.addEventListener('click', (e) => handleDelete(e, 'vehicles', '.delete-vehicle-btn', fetchVehicles));
+        mechanicsList.addEventListener('click', (e) => handleDelete(e, 'mechanics', '.delete-mechanic-btn', fetchMechanics));
+        
+        // --- TAB & MODAL LOGIC ---
+
+        tabs.forEach(tab => {
+            tab.addEventListener('click', () => {
+                tabs.forEach(t => t.classList.remove('active', 'text-blue-600'));
+                tabs.forEach(t => t.classList.add('text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300'));
+                
+                tab.classList.add('active');
+                tab.classList.remove('text-gray-500', 'hover:text-gray-700', 'hover:border-gray-300');
+                
+                const tabId = tab.dataset.tab;
+                tabContents.forEach(content => {
+                    content.style.display = content.id === `tab-${tabId}` ? 'block' : 'none';
+                });
+            });
+        });
+
+        showAddRequestModalBtn.addEventListener('click', () => openModal());
+        
+        serviceRequestsList.addEventListener('click', (e) => {
+            const btn = e.target.closest('.edit-request-btn');
+            if (btn) {
+                const requestId = btn.dataset.id;
+                const request = localServiceRequests.find(r => r.request_id == requestId);
+                if (request) {
+                    openModal(request);
+                }
+            }
+        });
+
+        closeModalBtn.addEventListener('click', closeModal);
+        modal.addEventListener('click', (e) => {
+            if (e.target === modal) closeModal();
+        });
+        
+        // NEW: Event listener for the search input
+        customerSearchInput.addEventListener('input', () => {
+            // This will call fetchCustomers() every time you type
+            fetchCustomers();
+        });
+
+        function openModal(request = null) {
+            serviceRequestForm.reset();
+            showFormMessage(modalFormMessage, '', 'green');
+            
+            if (request) {
+                // Edit mode
+                modalTitle.textContent = 'Update Service Request';
+                modalRequestId.value = request.request_id;
+                modalCustomerSelect.value = request.customer_id;
+                
+                updateVehicleDropdown(request.customer_id);
+                modalVehicleSelect.value = request.vehicle_id;
+                
+                modalMechanicSelect.value = request.mechanic_id || "";
+                modalDescriptionInput.value = request.description;
+                // Format date for input field
+                modalDateInput.value = new Date(request.scheduled_date).toISOString().split('T')[0];
+                
+                modalUpdateFields.style.display = 'block';
+                modalStatusSelect.value = request.status;
+                modalCostInput.value = request.cost ? parseFloat(request.cost).toFixed(2) : "0.00";
+                modalPaidCheckbox.checked = request.is_paid;
+                modalSubmitBtn.textContent = 'Update Request';
+
+            } else {
+                // Add mode
+                modalTitle.textContent = 'New Service Request';
+                modalRequestId.value = '';
+                modalUpdateFields.style.display = 'none';
+                modalSubmitBtn.textContent = 'Save Request';
+                modalDateInput.value = new Date().toISOString().split('T')[0]; // Default to today
+                updateVehicleDropdown(null);
+            }
+            
+            modal.style.display = 'block';
+        }
+
+        function closeModal() {
+            modal.style.display = 'none';
+        }
+
+        modalCustomerSelect.addEventListener('change', () => {
+            // Fix: Re-filter vehicles from the local cache
+            const customerId = modalCustomerSelect.value;
+            modalVehicleSelect.innerHTML = '<option value="">-- Select Vehicle --</option>';
+            if (!customerId) {
+                modalVehicleSelect.disabled = true;
+                return;
+            }
+            
+            const customerVehicles = localVehicles.filter(v => v.customer_id == customerId);
+            if(customerVehicles.length === 0) {
+                modalVehicleSelect.innerHTML = '<option value="">-- No vehicles for this customer --</option>';
+                modalVehicleSelect.disabled = true;
+                return;
+            }
+
+            customerVehicles.forEach(vehicle => {
+                modalVehicleSelect.innerHTML += `<option value="${vehicle.vehicle_id}">${vehicle.year} ${vehicle.make} ${vehicle.model}</option>`;
+            });
+            modalVehicleSelect.disabled = false;
+        });
+        
+        // --- HELPER FUNCTIONS ---
+        function showFormMessage(el, message, color) {
+            el.textContent = message;
+            el.className = `text-sm text-${color}-600 mt-2`;
+            setTimeout(() => { el.textContent = ''; }, 3000);
+        }
+        
+        // --- START THE APP ---
+        // Load all data when the page loads
+        document.addEventListener('DOMContentLoaded', fetchAllData);
+
+    </script>
+</body>
+</html>
